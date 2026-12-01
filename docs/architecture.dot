@@ -1,0 +1,26 @@
+digraph G {
+  rankdir=LR; fontname="Helvetica"; node [fontname="Helvetica", shape=box, style="rounded,filled", fillcolor="#EEF3FF", color="#4A6FD8"];
+  edge [fontname="Helvetica", fontsize=10];
+  user [label="User goal\n(CLI text)", fillcolor="#FFF4DD", color="#D89A2B"];
+  subgraph cluster_agent { label="AutoFix agent (agent.py)"; style="rounded"; color="#888888";
+    observe [label="1. Observe\nlist files"];
+    plan [label="2. Plan\n(visible trace)"];
+    decide [label="3. Decide next action\n(LLM returns JSON)"];
+    guard [label="4. Guard\nfinish only if verified\nby a passing run", fillcolor="#FDE8E8", color="#C0392B"];
+  }
+  llm [label="LLM client (llm.py)\nretries + JSON self-repair", fillcolor="#EAF7EA", color="#2E8B57"];
+  subgraph cluster_tools { label="Toolbox (tools.py) - sandboxed copy of the files"; style="rounded"; color="#888888";
+    t1 [label="list_files / read_file"]; t2 [label="write_file\n(CHECKS section protected)"]; t3 [label="run_python\n(subprocess + timeout)"];
+    fault [label="Fault injector\n(simulated timeout)", fillcolor="#FDE8E8", color="#C0392B"];
+  }
+  report [label="Report (report.py)\nreport.json + report.md\n+ diff", fillcolor="#FFF4DD", color="#D89A2B"];
+  log [label="Transcript logger\ntranscript.txt", fillcolor="#F2F2F2", color="#888888"];
+  user -> observe -> plan -> decide;
+  plan -> llm [dir=both, style=dashed]; decide -> llm [dir=both, style=dashed];
+  decide -> t1 [label="action"]; decide -> t2; decide -> t3;
+  fault -> t3 [style=dotted, label="injects error"];
+  t3 -> decide [label="observation or error text\n(fed back to the LLM)", constraint=false];
+  decide -> guard [label="finish"]; guard -> decide [label="rejected:\nrun it first", constraint=false];
+  guard -> report [label="verified"];
+  decide -> log [style=dotted]; 
+}
